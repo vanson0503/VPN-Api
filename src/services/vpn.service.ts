@@ -41,7 +41,8 @@ export class VpnService {
   }
 
   /**
-   * Retrieves a random .ovpn certificate content for a specific country, using a 1-day local file cache
+   * Retrieves a random .ovpn certificate content for a specific country, using a 1-day local file cache.
+   * If a selected server's cert fails to download, it retries automatically with other servers.
    */
   public async getRandomCert(countryName: string): Promise<VpnCert | null> {
     const servers = await this.scraperService.getServers();
@@ -55,63 +56,99 @@ export class VpnService {
       return null;
     }
 
-    // Pick a random server
-    const randomIndex = Math.floor(Math.random() * countryServers.length);
-    const selectedServer = countryServers[randomIndex];
+    const maxRetries = Math.min(countryServers.length, 5); // Retry up to 5 times or total available servers
+    let attempts = 0;
+    
+    // Clone candidate array to modify during retry failures
+    const candidates = [...countryServers];
 
-    console.log(`[VpnService] Selected server for ${countryName}: IP=${selectedServer.ipAddress}, file=${selectedServer.fileName}`);
-
-    const cacheFilePath = path.join(config.ovpnCacheDir, selectedServer.fileName);
-    const ttlMs = config.certCacheTtlHours * 60 * 60 * 1000;
-
-    // 1. Check if cached .ovpn file exists and is still valid (less than 24 hours old)
-    try {
-      const stats = await fs.stat(cacheFilePath);
-      const now = Date.now();
+    while (candidates.length > 0 && attempts < maxRetries) {
+      attempts++;
       
-      if (now - stats.mtimeMs < ttlMs) {
-        console.log(`[VpnService] Serving cached OVPN file from: ${cacheFilePath}`);
-        const content = await fs.readFile(cacheFilePath, 'utf-8');
+      // Pick a random server from the remaining candidates
+      const randomIndex = Math.floor(Math.random() * candidates.length);
+      const selectedServer = candidates[randomIndex];
+
+      console.log(`[VpnService] Attempt ${attempts}/${maxRetries} for ${countryName}: IP=${selectedServer.ipAddress}, file=${selectedServer.fileName}`);
+
+      const cacheFilePath = path.join(config.ovpnCacheDir, selectedServer.fileName);
+      const ttlMs = config.certCacheTtlHours * 60 * 60 * 1000;
+
+      // 1. Check if cached .ovpn file exists and is still valid (less than 24 hours old)
+      try {
+        const stats = await fs.stat(cacheFilePath);
+        const now = Date.now();
+        
+        if (now - stats.mtimeMs < ttlMs) {
+          console.log(`[VpnService] Serving cached OVPN file from: ${cacheFilePath}`);
+          const content = await fs.readFile(cacheFilePath, 'utf-8');
+          return {
+            fileName: selectedServer.fileName,
+            content,
+          };
+        }
+        console.log(`[VpnService] OVPN cache expired for: ${selectedServer.fileName}. Re-downloading...`);
+      } catch (err: any) {
+        // File doesn't exist, proceed to download
+        if (err.code !== 'ENOENT') {
+          console.error('[VpnService] Error reading cache file stats:', err);
+        }
+      }
+
+      // 2. Download the .ovpn file content
+      try {
+        const response = await axios.get(selectedServer.fileUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+          },
+          timeout: 8000, // Faster failure timeout to speed up retries
+          responseType: 'text',
+        });
+
+        // 3. Save the downloaded content to cache file
+        try {
+          await fs.mkdir(config.ovpnCacheDir, { recursive: true });
+          await fs.writeFile(cacheFilePath, response.data, 'utf-8');
+          console.log(`[VpnService] Saved downloaded OVPN config to local cache: ${cacheFilePath}`);
+        } catch (cacheWriteError) {
+          console.error('[VpnService] Failed to write OVPN file to cache:', cacheWriteError);
+        }
+
         return {
           fileName: selectedServer.fileName,
-          content,
+          content: response.data,
         };
-      }
-      console.log(`[VpnService] OVPN cache expired for: ${selectedServer.fileName}. Re-downloading...`);
-    } catch (err: any) {
-      // File doesn't exist, proceed to download
-      if (err.code !== 'ENOENT') {
-        console.error('[VpnService] Error reading cache file stats:', err);
+      } catch (error: any) {
+        console.warn(`[VpnService] Attempt ${attempts} failed for IP ${selectedServer.ipAddress}: ${error.message}`);
+        
+        // On the very first download failure, automatically force-refresh the country/server list from ipspeed.info
+        if (attempts === 1) {
+          console.log('[VpnService] First failure detected. Re-fetching fresh server list from ipspeed.info...');
+          try {
+            const freshServers = await this.scraperService.forceRefresh();
+            
+            // Re-filter candidates from the newly fetched list
+            const freshCountryServers = freshServers.filter(s => 
+              s.country.toLowerCase() === countryName.toLowerCase()
+            );
+            
+            // Clear current candidates and populate with the updated list (excluding the failed one)
+            candidates.length = 0;
+            candidates.push(...freshCountryServers.filter(s => s.ipAddress !== selectedServer.ipAddress));
+            console.log(`[VpnService] Candidate list refreshed. Found ${candidates.length} fresh candidate servers for ${countryName}.`);
+          } catch (refreshError: any) {
+            console.error('[VpnService] Failed to refresh server list during retry:', refreshError.message);
+            // Fallback: just remove the failed candidate from current candidates
+            candidates.splice(randomIndex, 1);
+          }
+        } else {
+          // For subsequent attempts, just remove the failed candidate
+          candidates.splice(randomIndex, 1);
+        }
       }
     }
 
-    // 2. Download the .ovpn file content
-    try {
-      const response = await axios.get(selectedServer.fileUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
-        },
-        timeout: 10000,
-        responseType: 'text',
-      });
-
-      // 3. Save the downloaded content to cache file
-      try {
-        await fs.mkdir(config.ovpnCacheDir, { recursive: true });
-        await fs.writeFile(cacheFilePath, response.data, 'utf-8');
-        console.log(`[VpnService] Saved downloaded OVPN config to local cache: ${cacheFilePath}`);
-      } catch (cacheWriteError) {
-        console.error('[VpnService] Failed to write OVPN file to cache:', cacheWriteError);
-      }
-
-      return {
-        fileName: selectedServer.fileName,
-        content: response.data,
-      };
-    } catch (error) {
-      console.error(`[VpnService] Failed to download OVPN file from ${selectedServer.fileUrl}:`, error);
-      throw new Error(`Failed to download certificate from target server: ${selectedServer.fileName}`);
-    }
+    throw new Error(`Failed to download OVPN configuration after ${attempts} attempts`);
   }
 }
 export const vpnService = new VpnService();

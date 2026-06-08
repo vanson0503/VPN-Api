@@ -142,6 +142,23 @@ export class ScraperService {
   }
 
   /**
+   * Forces a fresh scrape, bypassing cache, and updates the cache files.
+   */
+  public async forceRefresh(): Promise<VpnServer[]> {
+    console.log('[ScraperService] Forcing a fresh scrape to refresh server list.');
+    const freshServers = await this.scrape();
+    const now = Date.now();
+    const newCache: CacheData = {
+      timestamp: now,
+      servers: freshServers,
+    };
+
+    this.memoryCache = newCache;
+    await this.writeCacheFile(newCache);
+    return freshServers;
+  }
+
+  /**
    * Helper to write cache to file
    */
   private async writeCacheFile(data: CacheData): Promise<void> {
