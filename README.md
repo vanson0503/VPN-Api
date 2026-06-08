@@ -50,7 +50,7 @@ npm install
 ### 2. Cấu hình biến môi trường
 Tạo tệp `.env` tại thư mục gốc (hoặc sử dụng tệp có sẵn):
 ```ini
-PORT=3000
+PORT=3003
 CACHE_TTL_HOURS=7
 ```
 
@@ -58,7 +58,7 @@ CACHE_TTL_HOURS=7
 ```bash
 npm run dev
 ```
-Server sẽ chạy tại địa chỉ: `http://localhost:3000`.
+Server sẽ chạy tại địa chỉ: `http://localhost:3003`.
 
 ### 4. Biên dịch và Chạy Production
 Biên dịch TypeScript sang JavaScript:
@@ -75,8 +75,8 @@ npm start
 ## Tài Liệu Tích Hợp API
 
 ### 1. Giao diện Dashboard & Tài liệu hướng dẫn
-- **Dashboard chính**: Truy cập `http://localhost:3000`
-- **Tài liệu API chi tiết**: Truy cập `http://localhost:3000/docs`
+- **Dashboard chính**: Truy cập `http://localhost:3003`
+- **Tài liệu API chi tiết**: Truy cập `http://localhost:3003/docs`
 
 ### 2. Endpoint: Lấy danh sách quốc gia
 - **Đường dẫn**: `/api/countries`
@@ -107,4 +107,57 @@ npm start
 - **Phương thức**: `GET`
 - **Mô tả**: Tải trực tiếp tệp tin cấu hình `.ovpn` ngẫu nhiên của quốc gia được chọn (với header `Content-Disposition: attachment`).
 - **Ví dụ**:
-  - `http://localhost:3000/api/countries/Japan/random-cert`
+  - `http://localhost:3003/api/countries/Japan/random-cert`
+
+---
+
+## Hướng Dẫn Triển Khai Trên VPS (Systemd Service)
+
+Để ứng dụng tự động chạy ngầm và tự khởi động lại khi VPS reboot hoặc ứng dụng bị lỗi crash, bạn nên cấu hình nó dưới dạng một **systemd service** trên Linux (Ubuntu/Debian):
+
+### 1. Sao chép dự án lên VPS
+Tải dự án lên thư mục VPS (ví dụ: `/var/www/vpn-api`).
+
+### 2. Cài đặt và build dự án trên VPS
+Di chuyển vào thư mục dự án và thực hiện build:
+```bash
+npm install
+npm run build
+```
+
+### 3. Cấu hình file systemd service
+Chúng tôi đã chuẩn bị sẵn mẫu cấu hình [vpn-api.service](file:///c:/Users/vanso/Desktop/Fourzy/VpnApi/vpn-api.service) tại thư mục gốc. 
+
+Hãy mở file cấu hình hệ thống trên VPS của bạn bằng lệnh:
+```bash
+sudo nano /etc/systemd/system/vpn-api.service
+```
+Copy toàn bộ nội dung trong file `vpn-api.service` của dự án dán vào đó. **Lưu ý**: Hãy kiểm tra và sửa lại đường dẫn thư mục `WorkingDirectory` và đường dẫn chạy lệnh `ExecStart` cho khớp với đường dẫn thực tế trên VPS của bạn.
+
+### 4. Bật và Khởi động Service
+Chạy các lệnh sau để đăng ký và chạy ứng dụng:
+```bash
+# Nạp lại cấu hình systemd daemon
+sudo systemctl daemon-reload
+
+# Khởi chạy service vpn-api
+sudo systemctl start vpn-api
+
+# Cho phép service tự động chạy cùng hệ thống khi VPS reboot
+sudo systemctl enable vpn-api
+```
+
+### 5. Quản lý trạng thái và Nhật ký Logs
+- **Kiểm tra trạng thái đang hoạt động**:
+  ```bash
+  sudo systemctl status vpn-api
+  ```
+- **Xem log thời gian thực (live logs)**:
+  ```bash
+  sudo journalctl -u vpn-api -f
+  ```
+- **Khởi động lại service khi có cập nhật**:
+  ```bash
+  sudo systemctl restart vpn-api
+  ```
+
