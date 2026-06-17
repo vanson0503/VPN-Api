@@ -4,6 +4,7 @@ import path from 'path';
 import { ScraperService, VpnServer } from './scraper.service';
 import { config } from '../config';
 import { getCountryCode } from '../utils/country';
+import regionsConfig from '../config/regions.json';
 
 export interface VpnCert {
   fileName: string;
@@ -149,6 +150,46 @@ export class VpnService {
     }
 
     throw new Error(`Failed to download OVPN configuration after ${attempts} attempts`);
+  }
+
+  /**
+   * Suggests a country profile based on the client's countryCode (e.g. "VN").
+   * It looks up the countryCode in regions.json, finds the highest priority preferred country
+   * that is currently online, and returns it. If none is online or code is not found, it falls back.
+   */
+  public async suggestCountry(countryCode?: string): Promise<CountryInfo | null> {
+    const availableCountries = await this.getCountries();
+    if (availableCountries.length === 0) {
+      return null;
+    }
+
+    const code = countryCode ? countryCode.toUpperCase() : 'default';
+    const configMap: Record<string, string[]> = regionsConfig;
+
+    // Retrieve preferences for the given code, fallback to 'default'
+    let preferences = configMap[code] || configMap['default'] || [];
+
+    // Find the first country in the preferences that is currently available
+    for (const preferredName of preferences) {
+      const match = availableCountries.find(c => c.name.toLowerCase() === preferredName.toLowerCase());
+      if (match) {
+        return match;
+      }
+    }
+
+    // Secondary fallback: if nothing in custom preferences is online, check the 'default' config (if we haven't already)
+    if (code !== 'default') {
+      const defaultPrefs = configMap['default'] || [];
+      for (const preferredName of defaultPrefs) {
+        const match = availableCountries.find(c => c.name.toLowerCase() === preferredName.toLowerCase());
+        if (match) {
+          return match;
+        }
+      }
+    }
+
+    // Ultimate fallback: return the first available country in the list
+    return availableCountries[0];
   }
 }
 export const vpnService = new VpnService();

@@ -369,6 +369,15 @@ app.get('/', async (req, res) => {
 
       <div class="endpoint-item">
         <div class="endpoint-header">
+          <span class="method" style="background: #eab308; color: #000;">GET</span>
+          <span class="path">/api/countries/suggest</span>
+        </div>
+        <div class="desc">Gợi ý quốc gia VPN tốt nhất dựa trên countryCode (ví dụ: VN).</div>
+        <div class="code-block">curl "http://localhost:${config.port}/api/countries/suggest?countryCode=VN"</div>
+      </div>
+
+      <div class="endpoint-item">
+        <div class="endpoint-header">
           <span class="method" style="background: var(--accent); color: #fff;">GET</span>
           <span class="path">/api/countries/:country/random-cert</span>
         </div>
@@ -872,9 +881,79 @@ print(data)</pre>
       </div>
     </div>
 
-    <!-- API 2: Random OVPN Cert -->
+    <!-- API 2: Suggest Country -->
     <div class="docs-section">
-      <h2 class="section-title">2. Tải file cấu hình .ovpn ngẫu nhiên</h2>
+      <h2 class="section-title">2. Gợi ý quốc gia (Suggest Country)</h2>
+      <p style="color: var(--text-muted);">
+        Trả về thông tin quốc gia phù hợp nhất dựa trên mã quốc gia được cung cấp bởi client (ví dụ: <code>VN</code>, <code>JP</code>, <code>US</code>) và danh sách cấu hình ưu tiên.
+      </p>
+
+      <div class="endpoint-card">
+        <div class="endpoint-card-header">
+          <span class="method get" style="background: #eab308; color: #000;">GET</span>
+          <span class="endpoint-path">/api/countries/suggest</span>
+        </div>
+
+        <h3 style="font-size: 1.1rem; margin-top: 1rem;">Tham số truy vấn (Query parameters)</h3>
+        <table class="param-table">
+          <thead>
+            <tr>
+              <th>Tham số</th>
+              <th>Kiểu</th>
+              <th>Mô tả</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>countryCode</code></td>
+              <td>String</td>
+              <td>Mã quốc gia dạng 2 chữ cái (Ví dụ: <code>VN</code>, <code>JP</code>, <code>US</code>). Không bắt buộc. Nếu không truyền sẽ sử dụng cấu hình mặc định (default).</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Code examples -->
+        <div class="tabs" id="suggest-tabs">
+          <div class="tab-headers">
+            <button class="tab-btn active" onclick="switchTab('suggest-tabs', 'curl')">cURL</button>
+            <button class="tab-btn" onclick="switchTab('suggest-tabs', 'javascript')">JavaScript</button>
+            <button class="tab-btn" onclick="switchTab('suggest-tabs', 'python')">Python</button>
+          </div>
+          
+          <div class="tab-content active" data-tab="curl">
+            <div class="code-wrapper">
+              <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+              <pre class="code-block">curl "${baseUrl}/api/countries/suggest?countryCode=VN"</pre>
+            </div>
+          </div>
+          
+          <div class="tab-content" data-tab="javascript">
+            <div class="code-wrapper">
+              <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+              <pre class="code-block">fetch('${baseUrl}/api/countries/suggest?countryCode=VN')
+  .then(res => res.json())
+  .then(data => console.log(data));</pre>
+            </div>
+          </div>
+          
+          <div class="tab-content" data-tab="python">
+            <div class="code-wrapper">
+              <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+              <pre class="code-block">import requests
+
+url = "${baseUrl}/api/countries/suggest"
+params = {"countryCode": "VN"}
+response = requests.get(url, params=params)
+print(response.json())</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- API 3: Random OVPN Cert -->
+    <div class="docs-section">
+      <h2 class="section-title">3. Tải file cấu hình .ovpn ngẫu nhiên</h2>
       <p style="color: var(--text-muted);">
         Trả về tệp tin <code>.ovpn</code> ngẫu nhiên của quốc gia được chỉ định dưới dạng tệp tải về (attachment).
       </p>

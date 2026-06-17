@@ -1,0 +1,7 @@
+{
+  "VN": ["Vietnam", "Singapore", "Japan", "South Korea"],
+  "JP": ["Japan", "South Korea", "United States"],
+  "KR": ["South Korea", "Japan", "United States"],
+  "US": ["United States", "Canada", "United Kingdom"],
+  "default": ["United States", "Japan", "Singapore"]
+}

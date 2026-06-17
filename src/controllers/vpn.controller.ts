@@ -71,6 +71,39 @@ export class VpnController {
       });
     }
   }
+
+  /**
+   * GET /api/countries/suggest
+   * Suggests a country profile based on the client's countryCode (e.g. ?countryCode=VN)
+   */
+  public async suggestCountry(req: Request, res: Response): Promise<void> {
+    try {
+      const countryCode = req.query.countryCode as string | undefined;
+
+      const suggestedCountry = await vpnService.suggestCountry(countryCode);
+
+      if (!suggestedCountry) {
+        res.status(404).json({
+          success: false,
+          message: 'No active VPN countries available for suggestion',
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        countryCode: countryCode ? countryCode.toUpperCase() : undefined,
+        suggestedCountry,
+      });
+    } catch (error: any) {
+      console.error('[VpnController] Error in suggestCountry:', error);
+      res.status(500).json({
+        success: false,
+        message: 'Failed to suggest a country',
+        error: error.message || error,
+      });
+    }
+  }
 }
 
 export const vpnController = new VpnController();
