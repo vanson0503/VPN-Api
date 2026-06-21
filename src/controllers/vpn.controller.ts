@@ -8,10 +8,14 @@ export class VpnController {
    */
   public async getCountries(req: Request, res: Response): Promise<void> {
     try {
+      const countryCode = req.query.countryCode as string | undefined;
       const countries = await vpnService.getCountries();
+      const fastestCountry = await vpnService.suggestCountry(countryCode);
+
       res.status(200).json({
         success: true,
         count: countries.length,
+        fastestCountry,
         countries,
       });
     } catch (error: any) {

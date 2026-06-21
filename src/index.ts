@@ -821,7 +821,7 @@ app.get('/docs', async (req, res) => {
     <!-- API 1: List Countries -->
     <div class="docs-section">
       <h2 class="section-title">1. Lấy danh sách quốc gia</h2>
-      <p style="color: var(--text-muted);">Trả về một danh sách chứa tên của toàn bộ các quốc gia hiện đang có server VPN hoạt động.</p>
+      <p style="color: var(--text-muted);">Trả về một danh sách chứa tên của toàn bộ các quốc gia hiện đang có server VPN hoạt động kèm theo quốc gia gợi ý tốt nhất.</p>
       
       <div class="endpoint-card">
         <div class="endpoint-card-header">
@@ -830,6 +830,24 @@ app.get('/docs', async (req, res) => {
         </div>
         
         <p style="font-size: 0.95rem; color: var(--text-muted); margin-bottom: 1rem;">Định dạng phản hồi: <code>application/json</code></p>
+
+        <h3 style="font-size: 1.1rem; margin-top: 1rem;">Tham số truy vấn (Query parameters)</h3>
+        <table class="param-table">
+          <thead>
+            <tr>
+              <th>Tham số</th>
+              <th>Kiểu</th>
+              <th>Mô tả</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>countryCode</code></td>
+              <td>String</td>
+              <td>Mã quốc gia dạng 2 chữ cái (Ví dụ: <code>VN</code>, <code>JP</code>, <code>US</code>). Không bắt buộc. Dùng để gợi ý quốc gia phù hợp nhất tại trường <code>fastestCountry</code>.</td>
+            </tr>
+          </tbody>
+        </table>
 
         <!-- Dynamic code tabs -->
         <div class="tabs" id="countries-tabs">
@@ -842,14 +860,14 @@ app.get('/docs', async (req, res) => {
           <div class="tab-content active" data-tab="curl">
             <div class="code-wrapper">
               <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-              <pre class="code-block">curl -X GET ${baseUrl}/api/countries</pre>
+              <pre class="code-block">curl -X GET "${baseUrl}/api/countries?countryCode=VN"</pre>
             </div>
           </div>
           
           <div class="tab-content" data-tab="javascript">
             <div class="code-wrapper">
               <button class="copy-btn" onclick="copyCode(this)">Copy</button>
-              <pre class="code-block">fetch('${baseUrl}/api/countries')
+              <pre class="code-block">fetch('${baseUrl}/api/countries?countryCode=VN')
   .then(res => res.json())
   .then(data => console.log(data))
   .catch(err => console.error(err));</pre>
@@ -860,8 +878,8 @@ app.get('/docs', async (req, res) => {
             <div class="code-wrapper">
               <button class="copy-btn" onclick="copyCode(this)">Copy</button>
               <pre class="code-block">import requests
-
-response = requests.get("${baseUrl}/api/countries")
+ 
+response = requests.get("${baseUrl}/api/countries", params={"countryCode": "VN"})
 data = response.json()
 print(data)</pre>
             </div>
@@ -872,10 +890,23 @@ print(data)</pre>
         <pre class="code-block" style="color: #6ee7b7; background: #05070c;">{
   "success": true,
   "count": 3,
+  "fastestCountry": {
+    "name": "Vietnam",
+    "code": "VN"
+  },
   "countries": [
-    "Argentina",
-    "Japan",
-    "South Korea"
+    {
+      "name": "Japan",
+      "code": "JP"
+    },
+    {
+      "name": "Singapore",
+      "code": "SG"
+    },
+    {
+      "name": "Vietnam",
+      "code": "VN"
+    }
   ]
 }</pre>
       </div>
